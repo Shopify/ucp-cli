@@ -143,6 +143,7 @@ The expression runs over the whole response envelope — root keys are `business
 | `min(...)` / `max(...)` | Reduce (`min(result.products[*].price_range.min.amount)`) |
 | `{a: x, b: y}` | Build a multi-key object (the projection shape used by `views/*.jmespath`) |
 | `expr \| [0]` | Pipe — take the first match of a filter (`` result.totals[?type==`"total"`] \| [0].amount ``) |
+| `let $x = expr in expr` | Bind an intermediate value once (JMESPath Community lexical scoping — nested `let`s see the outer ones; used by `views/catalog.summary.jmespath`) |
 
 String literals: use backticks with a JSON value (`` `"total"` ``) OR JMESPath single-quoted raw strings (`'total'`); both work in filter predicates. `--view` rejects malformed expressions before any network call (`INVALID_INPUT`), so a typo surfaces immediately instead of after a paid round-trip.
 
