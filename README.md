@@ -312,3 +312,7 @@ pnpm build && pnpm link --global
 `--verbose` (or `UCP_VERBOSE=1`) prints discover/cache/transport trace lines to stderr. Useful when an operation silently no-ops, a cache hit looks stale, or the request that hit the wire doesn't match what you expected. The flag is muted under `--mcp` (stdio JSON-RPC has no human reader and trace lines would confuse log scrapers).
 
 `ucp --help` does not list it. `verbose` is a reserved built-in flag name in incur, so it cannot be declared as a custom global option, and incur neither parses nor documents the flag itself. The launcher intercepts it before incur sees argv, which makes this section its canonical documentation.
+
+## Compatible Ecosystem & Custom Stores
+
+- **[Craftsman Agent Custom Store](https://craftsman-agent.aiagenta2z.com/)**: Design-to-manufacturing Etsy-style platform for AI agents to discover, customize, and order make-to-order products (3D printing, figurines, custom toys, car wraps, jewelry). Exposes [Designer MCP](https://craftsman-agent.aiagenta2z.com/mcp) and [Store MCP](https://craftsman-store.aiagenta2z.com/mcp).
