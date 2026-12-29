@@ -108,6 +108,27 @@ describe('skills/ucp/views/*.jmespath — package-local view artifacts', () => {
   })
 
   describe('catalog.summary.jmespath', () => {
+    const bound = (amount: number, currency: string | null) => ({ amount, currency })
+    const product = (
+      min: { amount: number; currency?: string | null },
+      max: { amount: number; currency?: string | null },
+      seller?: string,
+    ) => ({
+      price_range: { min, max },
+      variants: [seller === undefined ? { id: 'v1' } : { seller: { url: seller } }],
+    })
+    const summarize = async (products: unknown[]) => {
+      const view = await resolveView({ raw: `@${VIEWS}/catalog.summary.jmespath` })
+      return applyView({ ucp: UCP, result: { products } }, view) as {
+        result: {
+          count: number
+          sellers: string[]
+          price_min: number | null
+          price_max: number | null
+        }
+      }
+    }
+
     it('counts products and computes a price range', async () => {
       const view = await resolveView({ raw: `@${VIEWS}/catalog.summary.jmespath` })
       const envelope = {
@@ -150,7 +171,10 @@ describe('skills/ucp/views/*.jmespath — package-local view artifacts', () => {
         result: {
           products: [
             {
-              price_range: { min: { amount: 100 }, max: { amount: 200 } },
+              price_range: {
+                min: { amount: 100, currency: 'USD' },
+                max: { amount: 200, currency: 'USD' },
+              },
               variants: [{ id: 'v1' }],
             },
           ],
@@ -160,6 +184,56 @@ describe('skills/ucp/views/*.jmespath — package-local view artifacts', () => {
       // [?@] filters out null/undefined; with no seller.url on any variant
       // the sellers list is empty — NOT `[null]` (would surprise --format md).
       expect(out.result.sellers).toEqual([])
+    })
+
+    it('returns null price bounds when the result set mixes currencies (USD + JPY)', async () => {
+      // #83: price_min/price_max compare minor units, and each seller answers
+      // in its own presentment currency (references/CATALOG.md), so a USD 12
+      // product and a JPY 900 product have no shared interval.
+      const out = await summarize([
+        product(bound(1200, 'USD'), bound(1200, 'USD'), 'https://us.example.com'),
+        product(bound(900, 'JPY'), bound(900, 'JPY'), 'https://jp.example.com'),
+      ])
+      expect(out.result).toEqual({
+        count: 2,
+        sellers: ['https://jp.example.com', 'https://us.example.com'],
+        price_min: null,
+        price_max: null,
+      })
+    })
+
+    it('returns null price bounds when the result set mixes currencies (USD + ZAR)', async () => {
+      const out = await summarize([
+        product(bound(1500, 'USD'), bound(2000, 'USD')),
+        product(bound(25000, 'ZAR'), bound(30000, 'ZAR')),
+      ])
+      expect(out.result).toEqual({ count: 2, sellers: [], price_min: null, price_max: null })
+    })
+
+    it('keeps a single-currency range that starts at a valid zero', async () => {
+      const out = await summarize([
+        product(bound(0, 'USD'), bound(0, 'USD')),
+        product(bound(1500, 'USD'), bound(2000, 'USD')),
+      ])
+      expect(out.result).toEqual({ count: 2, sellers: [], price_min: 0, price_max: 2000 })
+    })
+
+    it('returns null price bounds for an empty result set', async () => {
+      const out = await summarize([])
+      expect(out.result).toEqual({ count: 0, sellers: [], price_min: null, price_max: null })
+    })
+
+    it('returns null price bounds when one product spans two currencies', async () => {
+      const out = await summarize([product(bound(100, 'USD'), bound(900, 'JPY'))])
+      expect(out.result).toEqual({ count: 1, sellers: [], price_min: null, price_max: null })
+    })
+
+    it('returns null price bounds when any bound lacks a currency', async () => {
+      const out = await summarize([
+        product({ amount: 100 }, { amount: 200 }),
+        product(bound(300, 'USD'), bound(400, 'USD')),
+      ])
+      expect(out.result).toEqual({ count: 2, sellers: [], price_min: null, price_max: null })
     })
   })
 
