@@ -511,6 +511,9 @@ export function createUcpCli(deps: UcpCliDependencies = {}) {
       if (!prep.ok) return c.error(prep.error)
       const wrapped = wrapOperationInput(prep.input, bodyKey)
       const merged = mergeId(wrapped, c.args.id, idPlacement)
+      if (c.options.idempotencyKey !== undefined) {
+        merged.meta = { 'idempotency-key': c.options.idempotencyKey }
+      }
       const headers = await resolveCallHeaders(c.options, prep.profile, prep.business)
       // Capture the trusted negotiated view via the internal side-channel.
       // Filled by `callOperation` after `discover()` resolves (BEFORE any
@@ -694,7 +697,15 @@ export function createUcpCli(deps: UcpCliDependencies = {}) {
     .command('complete', {
       description: 'Complete a checkout and place the order',
       args: argsId,
-      options: operationOptions,
+      options: operationOptions.extend({
+        idempotencyKey: z
+          .string()
+          .uuid()
+          .optional()
+          .describe(
+            'Key of an earlier completion whose outcome is unknown. Repeat that request unchanged with its key, so the order is placed once. Omit for a new completion: a fresh UUID is generated.',
+          ),
+      }),
       run: opRun(completeCheckoutImpl, 'top', 'checkout'),
     })
     .command('cancel', {
@@ -800,6 +811,8 @@ interface OperationOptions {
   onEscalation?: string | undefined
   header: string[]
   view?: string | undefined
+  /** `checkout complete` only. */
+  idempotencyKey?: string | undefined
 }
 
 // Minimum subset of incur's run context that op commands consume. `error` and

@@ -261,6 +261,41 @@ describe('callOperation', () => {
     expect(args.arguments.meta['idempotency-key']).toBe(CALLER_KEY)
   })
 
+  it.each([
+    ['the connection drops', () => Promise.reject(new TypeError('fetch failed'))],
+    ['the business answers 502', async () => new Response('bad gateway', { status: 502 })],
+  ])('names the key of a completion when %s', async (_, lost) => {
+    const sent: { name: string; arguments: { meta: Record<string, unknown> } }[] = []
+    const fetch = vi.fn(async (url: string | URL | Request, init: RequestInit = {}) => {
+      if (String(url).endsWith('/.well-known/ucp')) return jsonResponse(BUSINESS_PROFILE)
+      const body = JSON.parse(init.body as string)
+      if (body.method === 'tools/list') {
+        const tools = ['complete_checkout', 'get_checkout'].map((name) => ({
+          name,
+          inputSchema: { type: 'object' },
+        }))
+        return jsonResponse({ jsonrpc: '2.0', id: body.id, result: { tools } })
+      }
+      sent.push(body.params)
+      return lost()
+    }) as unknown as typeof globalThis.fetch
+    const messageOf = (toolName: string) =>
+      callOperation(
+        BUSINESS_URL,
+        { capability: 'dev.ucp.shopping', toolName, input: { id: 'c1' } },
+        { cacheDir, profile: RUNTIME_PROFILE, fetch },
+      ).then(
+        () => '',
+        (err: Error) => err.message,
+      )
+
+    const message = await messageOf('complete_checkout')
+    const key = sent[0]?.arguments.meta['idempotency-key']
+    expect(key).toMatch(/^[0-9a-f-]{36}$/)
+    expect(message).toContain(`send the identical request again with idempotency key ${key}`)
+    expect(await messageOf('get_checkout')).not.toContain('idempotency key')
+  })
+
   it('fails before tools/call when input does not match the tool schema', async () => {
     const bodies: Record<string, unknown>[] = []
     const fetch = vi.fn(async (url: string | URL | Request, init: RequestInit = {}) => {

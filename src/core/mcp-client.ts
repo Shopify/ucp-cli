@@ -89,6 +89,7 @@ export async function mcpRpc<T = unknown>(opts: McpRpcOptions): Promise<T> {
   vlog(`mcp: → POST ${endpoint} ${opts.method} (${requestBody.length}B)`)
 
   let response: Response
+  let responseText: string
   try {
     response = await ucpFetch(endpoint, {
       method: 'POST',
@@ -99,6 +100,7 @@ export async function mcpRpc<T = unknown>(opts: McpRpcOptions): Promise<T> {
       ...(opts.fetch !== undefined && { fetch: opts.fetch }),
       traceLabel: 'mcp',
     })
+    responseText = await response.text()
   } catch (err) {
     // A refused redirect already names the Location and the remedy, and it is
     // not a network fault: the endpoint answered. Passing it through keeps one
@@ -122,7 +124,6 @@ export async function mcpRpc<T = unknown>(opts: McpRpcOptions): Promise<T> {
     })
   }
 
-  const responseText = await response.text()
   vlog(
     `mcp: ← ${response.status} ${opts.method} (${Date.now() - startedAt}ms, ${responseText.length}B)`,
   )

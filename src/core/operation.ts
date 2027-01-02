@@ -157,6 +157,13 @@ export function isDryRunPreview(value: unknown): value is DryRunPreview {
   )
 }
 
+// The request went out, but no reply says whether the business acted on it.
+const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set([
+  ErrorCodes.TRANSPORT_NETWORK_ERROR,
+  ErrorCodes.BUSINESS_SERVER_ERROR,
+  ErrorCodes.SERVICE_UNAVAILABLE,
+])
+
 export async function callOperation<T = unknown>(
   businessUrl: string,
   input: CallOperationInput,
@@ -235,6 +242,18 @@ export async function callOperation<T = unknown>(
       signal: options.signal,
       headers: options.headers,
     }),
+  }).catch((err: unknown) => {
+    // The order may exist although its reply was lost. A rerun would generate a
+    // new key, so name the one this request carried.
+    if (
+      input.toolName === 'complete_checkout' &&
+      err instanceof UcpError &&
+      OUTCOME_UNKNOWN.has(err.code)
+    ) {
+      const { 'idempotency-key': key } = args.meta as Record<string, unknown>
+      err.message += `. The order may have been placed: check with "checkout get" first. If that does not settle it, send the identical request again with idempotency key ${key}`
+    }
+    throw err
   })
   // MCP tools/call wraps results in { content:[{type:'text',text:'<json>'}], isError? }.
   // Unwrap to the inner UCP envelope so callers never see the transport wrapper.

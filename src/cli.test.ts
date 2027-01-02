@@ -317,6 +317,27 @@ describe('createUcpCli — business resolution', () => {
     expect(parsed.message).toMatch(/cannot set meta/)
   })
 
+  it('sends the key of an earlier completion when asked to', async () => {
+    const inputs: Record<string, unknown>[] = []
+    const cli = createUcpCli({
+      resolveSession: stubSession('https://session.example.com'),
+      completeCheckout: async (_, input) => {
+        inputs.push(input)
+        return {}
+      },
+    })
+    const key = '7b0c4c1e-6a3f-4d0a-9a53-0d2f5b0f6c11'
+
+    expect(
+      (await serveCli(cli, ['checkout', 'complete', 'c1', '--idempotency-key', key])).exitCode,
+    ).toBe(0)
+    expect(inputs).toEqual([{ id: 'c1', checkout: {}, meta: { 'idempotency-key': key } }])
+    expect(
+      (await serveCli(cli, ['checkout', 'complete', 'c1', '--idempotency-key', 'x'])).exitCode,
+    ).toBe(1)
+    expect(inputs).toHaveLength(1)
+  })
+
   it('emits BUSINESS_NOT_RESOLVED with a CTA when nothing resolves (op command)', async () => {
     const cli = createUcpCli({
       resolveSession: stubSession(undefined),

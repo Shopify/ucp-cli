@@ -218,6 +218,15 @@ ucp cart update <id> --business https://<seller-domain> \
 
 Builds and validates the request, prints the exact payload that would hit the wire (including auto-injected `meta.idempotency-key` and `meta.ucp-agent`), and skips the operation call — discovery still runs first, so a cold or `--refresh`ed cache can still hit the network. Cart and checkout updates are full-replace: carry forward request-shaped line items, using `line_items[].id` only for existing lines and `line_items[].item.id` for the underlying item/variant. Useful for debugging payloads or confirming a mutation before issuing it.
 
+### Retry a completion whose reply was lost
+
+`checkout complete` generates a new `meta.idempotency-key` on every run. When the connection drops or the business answers with a 5xx, the error names the key that was sent. Check `checkout get <id>` first. If that does not settle it, [repeat the identical request with the same key](https://ucp.dev/2026-08-25/specification/shopping/checkout/#complete-checkout):
+
+```sh
+ucp checkout complete <id> --business https://<seller-domain> \
+  --input '<the same body>' --idempotency-key <key from the error>
+```
+
 ### Custom request headers (auth, tenancy, tracing)
 
 UCP requests attach a built-in `User-Agent: @shopify/ucp-cli/<version>`. Override or extend with two user sources, merged with the built-in by priority (lowest to highest):
