@@ -89,6 +89,18 @@ describe('mcpRpc — wire format', () => {
 })
 
 describe('mcpRpc — error mapping', () => {
+  it('classifies a dropped body after headers as a network error', async () => {
+    const response = new Response()
+    vi.spyOn(response, 'text').mockRejectedValue(new Error('disconnected'))
+    const { fetch } = recorder(response)
+    await expect(mcpRpc({ endpoint: ENDPOINT, method: 'tools/call', fetch })).rejects.toMatchObject(
+      {
+        code: 'TRANSPORT_NETWORK_ERROR',
+        context: { method: 'tools/call' },
+      },
+    )
+  })
+
   it('throws MCP_RPC_ERROR with rpcCode/rpcData when the server returns a JSON-RPC error', async () => {
     const { fetch } = recorder(
       jsonResponse({

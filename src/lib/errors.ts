@@ -159,8 +159,8 @@ export const ErrorCodes = {
   INSUFFICIENT_PERMISSIONS: 'INSUFFICIENT_PERMISSIONS',
   /**
    * Idempotency key reused with a different payload (HTTP 409). Spec:
-   * "Idempotency key reused with different payload". Recovery: re-issue with
-   * a fresh key, or omit and retry.
+   * "Idempotency key reused with different payload". Recovery: check the
+   * request that first used the key. A fresh key is for a new operation only.
    */
   IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
   /**
